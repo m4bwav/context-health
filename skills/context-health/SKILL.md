@@ -3,7 +3,7 @@ name: context-health
 description: "Check whether the session's context is big enough to degrade the model; warn with effects and one recommendation. Use on 'how big is this session', 'context check', 'are we near the limit', 'should I start a new session', 'is the context degrading', in long sessions or before a big subtask, or when a [context-health] hook line at CAUTION or above is unreported. Also the startup context ('how big is my starting context', 'what is in my initial context', 'is the system prompt too big for this model', [context-health baseline] lines), skill overlap ('do my skills overlap'), hooks ('install context health', 'set up the context meter') and refreshing its research. Claude Code, Cowork, Copilot, Codex, Gemini CLI, Cursor. Measures only; never edits skills."
 license: MIT
 metadata:
-  version: "1.4.8"
+  version: "1.5.0"
   evergreen: "fast tier; see MAINTENANCE.md"
 ---
 
@@ -117,6 +117,7 @@ re-injected after `/compact`, and `disable-model-invocation` skills never count.
 ## Step 3: install, verify, tune (when asked)
 
 - `CTX install --agent all` writes hooks for every detected agent (Claude Code + VS Code via `~/.claude/settings.json`, Copilot CLI `~/.copilot/hooks/context-health.json`, Codex `~/.codex/hooks.json`, Gemini `~/.gemini/settings.json`, Cursor `~/.cursor/hooks.json`), sets a Claude Code status line unless one exists, and links this folder into `~/.agents/skills` and `~/.claude/skills`. `--dry-run` shows the plan; `--replace-legacy` removes the old `context-health.ps1` hook; `--no-statusline` keeps an existing status line. Restart the agent afterwards.
+- `CTX quota [--json]` prints the last 5-hour and 7-day quota snapshot and its age (stale after 10 min). The Claude Code status line shows `5h NN% left <countdown>` (yellow at 30% left, red at 10%) whenever its input carries `.rate_limits`, and saves those fields with a timestamp to `~/.ctxhealth/rate_limits.json` for other tools (chainwright chain_loop sleeps until the reset). `CTXHEALTH_NO_QUOTA=1` turns the file off. Idea from kitaekatt/plugins-kit claude-ui-kit (MIT).
 - `CTX selection --list` audits the skills catalog (see Selection noise above).
 - `CTX doctor` shows what is installed, the newest session per agent with its band, the recorded startup baselines per platform, and whether the research is fresh. If a session "could not be measured", run `CTX sniff <file>`, adapt the parser in `ctxhealth.py` (parsers are small and defensive), and record a learning (LEARNINGS.md) because the vendor formats are not stable APIs.
 - `CTX config set profile conservative|balanced|relaxed` moves all bands (balanced default). `CTX config set windows.copilot 1000000` (or `windows.cursor`) when the 1M opt-in is on in that tool (VS Code Copilot sessions use the copilot cap). `CTX config set min_band caution` quiets WATCH hook lines.
