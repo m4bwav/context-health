@@ -16,6 +16,7 @@ never raise, never block the agent, and print nothing on error
   python ctxhealth.py status [--agent auto|claude|copilot|codex|gemini|cursor|vscode] [--file PATH] [--model ID] [--json]
   python ctxhealth.py hook --agent AGENT           stdin: the agent's hook JSON
   python ctxhealth.py statusline                   stdin: Claude Code statusLine JSON
+  python ctxhealth.py quota [--json]               last saved 5h/7d quota snapshot and its age
   python ctxhealth.py install --agent all|AGENT [--dry-run] [--no-statusline] [--replace-legacy] [--copy]
   python ctxhealth.py uninstall --agent all|AGENT
   python ctxhealth.py doctor
@@ -39,7 +40,7 @@ import sys
 import time
 import zipfile
 
-VERSION = "1.4.8"
+VERSION = "1.5.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL_DIR = HERE
 MODELS_PATH = os.path.join(HERE, "models.json")
@@ -1563,6 +1564,99 @@ def cmd_hook(a):
 ANSI = {0: "\033[32m", 1: "\033[36m", 2: "\033[33m", 3: "\033[35m", 4: "\033[1;31m"}
 
 
+# Quota snapshot. Only the status-line command receives `.rate_limits` (5-hour and 7-day subscription
+# windows), so the status line saves it for other tools (chainwright chain_loop reads it to sleep until
+# the reset). Idea credited to kitaekatt/plugins-kit claude-ui-kit (MIT); written fresh here.
+QUOTA_FILE = "rate_limits.json"
+QUOTA_STALE_S = 600
+
+
+def quota_path():
+    return os.path.join(CFG_DIR, QUOTA_FILE)
+
+
+def _epoch(v):
+    if v is None or v == "":
+        return None
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        pass
+    try:
+        return _dt.datetime.fromisoformat(str(v).replace("Z", "+00:00")).timestamp()
+    except Exception:
+        return None
+
+
+def _dur(sec):
+    sec = max(0, int(sec))
+    if sec >= 86400:
+        return "%dd%dh" % (sec // 86400, (sec % 86400) // 3600)
+    if sec >= 3600:
+        return "%dh%02dm" % (sec // 3600, (sec % 3600) // 60)
+    return "%dm" % (sec // 60)
+
+
+def quota_segment(rl, now=None):
+    """' | 5h 18% left 1h12m' from a rate_limits object, or '' when there is no 5-hour window."""
+    fh = (rl or {}).get("five_hour") or {}
+    used = fh.get("used_percentage")
+    if used is None:
+        return ""
+    left = max(0, min(100, int(round(100 - float(used)))))
+    col = "\033[1;31m" if left <= 10 else ("\033[33m" if left <= 30 else "")
+    reset = _epoch(fh.get("resets_at"))
+    cd = (" " + _dur(reset - (now or time.time()))) if reset else ""
+    return " | %s5h %d%% left%s%s" % (col, left, cd, "\033[0m" if col else "")
+
+
+def save_quota(rl, now=None):
+    if os.environ.get("CTXHEALTH_NO_QUOTA") == "1":
+        return
+    path = quota_path()
+    os.makedirs(CFG_DIR, exist_ok=True)
+    tmp = "%s.%d.tmp" % (path, os.getpid())
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({"captured_at": int(now or time.time()), "rate_limits": rl}, f)
+    os.replace(tmp, path)
+
+
+def load_quota():
+    try:
+        with open(quota_path(), encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return None
+
+
+def cmd_quota(a):
+    snap = load_quota()
+    now = time.time()
+    if not snap:
+        if a.json:
+            print(json.dumps({"found": False, "path": quota_path()}))
+        else:
+            print("no quota snapshot at %s (the Claude Code status line writes it when .rate_limits is present)" % quota_path())
+        return 1
+    age = int(now - float(snap.get("captured_at") or 0))
+    stale = age > QUOTA_STALE_S
+    rl = snap.get("rate_limits") or {}
+    if a.json:
+        out = dict(snap)
+        out.update({"found": True, "path": quota_path(), "age_s": age, "stale": stale})
+        print(json.dumps(out))
+        return 0
+    print("quota snapshot %s, %s ago%s" % (quota_path(), _dur(age) if age >= 60 else "%ds" % age, " (STALE)" if stale else ""))
+    for key, name in (("five_hour", "5h"), ("seven_day", "7d")):
+        w = rl.get(key) or {}
+        if w.get("used_percentage") is None:
+            continue
+        reset = _epoch(w.get("resets_at"))
+        print("  %s: %d%% used, %d%% left%s" % (name, round(float(w["used_percentage"])), round(100 - float(w["used_percentage"])),
+              (", resets in %s" % _dur(reset - now)) if reset else ""))
+    return 0
+
+
 def cmd_statusline(a):
     try:
         models = load_models()
@@ -1573,8 +1667,16 @@ def cmd_statusline(a):
         cw = data.get("context_window") or {}
         cu = cw.get("current_usage") or {}
         cwd = os.path.basename((data.get("workspace") or {}).get("current_dir") or data.get("cwd") or "")
+        rl = data.get("rate_limits")
+        qseg = ""
+        if isinstance(rl, dict) and rl:
+            qseg = quota_segment(rl)
+            try:
+                save_quota(rl)
+            except Exception as e:
+                dbg("quota save failed: %r" % e)
         if not cu:
-            sys.stdout.write("%s | ctx - | %s\n" % (label, cwd))
+            sys.stdout.write("%s | ctx -%s | %s\n" % (label, qseg, cwd))
             return 0
         tokens = int(cu.get("input_tokens") or 0) + int(cu.get("cache_creation_input_tokens") or 0) + int(cu.get("cache_read_input_tokens") or 0)
         hw = cw.get("context_window_size")
@@ -1583,8 +1685,8 @@ def cmd_statusline(a):
         col = ANSI.get(ev["band"], "")
         tag = bt["label"] if ev["band"] else "ok"
         comp = " compact soon" if ev["compaction"] == 2 else (" compact near" if ev["compaction"] == 1 else "")
-        sys.stdout.write("%s | ctx %s/%s %d%% %s%s%s\033[0m | %s\n" % (
-            label, k(tokens), k(ev["harness_window"]), ev["pct_harness"], col, tag, comp, cwd))
+        sys.stdout.write("%s | ctx %s/%s %d%% %s%s%s\033[0m%s | %s\n" % (
+            label, k(tokens), k(ev["harness_window"]), ev["pct_harness"], col, tag, comp, qseg, cwd))
     except Exception as e:
         dbg("statusline failed: %r" % e)
     return 0
@@ -2231,6 +2333,9 @@ def main(argv=None):
     s.set_defaults(fn=cmd_hook)
     s = sp.add_parser("statusline", help="Claude Code statusLine command (reads its JSON on stdin)")
     s.set_defaults(fn=cmd_statusline)
+    s = sp.add_parser("quota", help="last 5h/7d quota snapshot saved by the status line, and its age (exit 1 when none)")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(fn=cmd_quota)
     s = sp.add_parser("install", help="write hooks/statusline/skill links for detected agents")
     s.add_argument("--agent", default="all", choices=["all"] + AGENTS)
     s.add_argument("--dry-run", action="store_true")

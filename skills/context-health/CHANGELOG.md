@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md), `models.json`, `ctxhealth.py` and the comp
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers. Bump the plugin version when a packaged file changes.
 
+### C-20261128-1 · 2026-11-28 · Status line quota segment and snapshot; `quota` command (v1.5.0)
+- because: technique harvest (kitaekatt/plugins-kit claude-ui-kit, MIT; idea only, code written fresh)
+- files: ctxhealth.py (quota_segment, save_quota, load_quota, cmd_quota, cmd_statusline), tests/test_ctxhealth.py (two quota tests), SKILL.md (quota line), version 1.5.0 in plugin.json, .claude-plugin/plugin.json, ctxhealth.py, SKILL.md, models.json, evergreen.json
+- Only the status line receives `.rate_limits`, so it now shows `5h NN% left <countdown>` and writes the fields with `captured_at` atomically to ~/.ctxhealth/rate_limits.json (per-pid temp file, os.replace). Cost about 10 ms per render (112 to 122 ms median on sample JSON). `quota [--json]` prints the snapshot and age. Threshold colours for context stay band-based.
+
 ### C-20261115-1 · 2026-11-15 · First eval suite (v1.4.8)
 - because: user request (the unit had no TESTS.md or evals since C-20260917-1)
 - files: evals/evals.json (new: 3 triggers, 2 decoys, 2 action cases with trace evidence, 1 held-out outcome case), TESTS.md (new, first run T-20261115-1), evergreen.json (tests block), version 1.4.8 in plugin.json, .claude-plugin/plugin.json, ctxhealth.py, SKILL.md, models.json, evergreen.json

@@ -5,6 +5,7 @@ verified against live files, the Codex/Copilot shapes are from vendor docs and c
 dumps (see LEARNINGS.md L-003). Keep fixtures small; they only exercise the parsers."""
 import io
 import json
+import time
 import os
 import subprocess
 import sys
@@ -313,6 +314,33 @@ class TestHookAndStatusline(Base):
         self.assertIn("proj", out)
         out = self.run_cli(["statusline"], {"model": {"id": "claude-opus-5"}, "context_window": {"current_usage": None}})
         self.assertIn("ctx -", out)
+
+    def test_statusline_quota_segment_and_snapshot(self):
+        qf = os.path.join(ch.CFG_DIR, "rate_limits.json")
+        reset = int(time.time()) + 4320
+        data = {"model": {"id": "claude-opus-5"}, "workspace": {"current_dir": "/p/proj"},
+                "context_window": {"context_window_size": 1000000, "current_usage": {"input_tokens": 1000}},
+                "rate_limits": {"five_hour": {"used_percentage": 82, "resets_at": reset}, "seven_day": {"used_percentage": 40, "resets_at": reset + 99999}}}
+        out = self.run_cli(["statusline"], data)
+        self.assertIn("5h 18% left 1h1", out)
+        self.assertTrue(out.endswith("proj"))
+        snap = json.load(open(qf, encoding="utf-8"))
+        self.assertEqual(snap["rate_limits"]["five_hour"]["used_percentage"], 82)
+        self.assertLessEqual(abs(snap["captured_at"] - time.time()), 60)
+        before = os.path.getmtime(qf)
+        out = self.run_cli(["statusline"], {"model": {"id": "claude-opus-5"}, "context_window": {"current_usage": {"input_tokens": 1000}}})
+        self.assertNotIn("5h", out)
+        self.assertEqual(os.path.getmtime(qf), before)
+        q = json.loads(self.run_cli(["quota", "--json"], {}))
+        self.assertTrue(q["found"])
+        self.assertFalse(q["stale"])
+        self.assertIn("5h: 82% used", self.run_cli(["quota"], {}))
+
+    def test_quota_segment_colours_and_missing(self):
+        self.assertIn("\033[1;31m5h 5% left", ch.quota_segment({"five_hour": {"used_percentage": 95}}))
+        self.assertIn("\033[33m5h 25% left", ch.quota_segment({"five_hour": {"used_percentage": 75}}))
+        self.assertEqual(ch.quota_segment({"seven_day": {"used_percentage": 10}}), "")
+        self.assertIn("2h00m", ch.quota_segment({"five_hour": {"used_percentage": 1, "resets_at": 7201}}, now=1))
 
 
 class TestInstallDryRun(Base):
