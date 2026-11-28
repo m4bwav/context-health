@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# harvestwright: kitaekatt-statusline https://github.com/kitaekatt/plugins-kit/tree/main/plugins/claude-ui-kit tier - 2026-11-28 (quota snapshot idea, MIT, written fresh)
 """
 ctxhealth.py - context health for AI coding agents (cross-agent harness).
 

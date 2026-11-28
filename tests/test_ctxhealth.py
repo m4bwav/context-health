@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+# harvestwright: kitaekatt-statusline https://github.com/kitaekatt/plugins-kit/tree/main/plugins/claude-ui-kit tier - 2026-11-28 (quota snapshot idea, MIT, written fresh)
 """Tests for ctxhealth.py. Run: python -m pytest tests  (or: python tests/test_ctxhealth.py)
 Synthetic transcripts follow the shapes documented in RESEARCH.md; the Claude shape is
 verified against live files, the Codex/Copilot shapes are from vendor docs and community
