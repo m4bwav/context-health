@@ -1,0 +1,25 @@
+{
+  "name": "context-health",
+  "icon": "./.claude-plugin/icon.png",
+  "version": "1.5.1",
+  "description": "Cross-agent context health: warns when a session's context is large enough to degrade the running model, using research-derived per-model bands that refresh themselves (evergreen). The measuring script, hooks and status line are in the GitHub repository.",
+  "author": {
+    "name": "Mark Rogers"
+  },
+  "license": "MIT",
+  "keywords": [
+    "context-window",
+    "context-rot",
+    "long-context",
+    "hooks",
+    "statusline",
+    "evergreen",
+    "cross-agent"
+  ],
+  "skills": "./skills",
+  "repository": "https://github.com/m4bwav/context-health",
+  "homepage": "https://github.com/m4bwav/context-health",
+  "documentationUrl": "https://github.com/m4bwav/context-health#readme",
+  "supportUrl": "https://github.com/m4bwav/context-health/issues",
+  "privacyPolicyUrl": "https://github.com/m4bwav/context-health#privacy"
+}

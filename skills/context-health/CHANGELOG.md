@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md), `models.json`, `ctxhealth.py` and the comp
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers. Bump the plugin version when a packaged file changes.
 
+### C-20261129-1 · 2026-11-29 · Directory edition for the Claude plugin directory (v1.5.1)
+- because: user request (the directory refused the plugin: from non-Verified organizations it accepts only Markdown, text, JSON, YAML and raster images, so `ctxhealth.py` and the hooks were rejected)
+- files: dev/build_directory.py (new), directory/ (generated), version 1.5.1 in plugin.json, .claude-plugin/plugin.json, ctxhealth.py, SKILL.md, models.json, evergreen.json
+- `python dev/build_directory.py` writes `directory/`: the skill folder minus non-allowed files, a manifest with the description pointing at the repository for the script and hooks, the icon, LICENSE and a README with a note that `ctxhealth.py` lives in the full repository. It fails above 512 files or on a file over 250 KB. Without `ctxhealth.py` the directory edition can only estimate by hand. Submit `directory/`, not the repository root.
+
 ### C-20261128-1 · 2026-11-28 · Status line quota segment and snapshot; `quota` command (v1.5.0)
 - because: technique harvest (kitaekatt/plugins-kit claude-ui-kit, MIT; idea only, code written fresh)
 - files: ctxhealth.py (quota_segment, save_quota, load_quota, cmd_quota, cmd_statusline), tests/test_ctxhealth.py (two quota tests), SKILL.md (quota line), version 1.5.0 in plugin.json, .claude-plugin/plugin.json, ctxhealth.py, SKILL.md, models.json, evergreen.json

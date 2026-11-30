@@ -1,0 +1,139 @@
+{
+  "evergreen": "1.0",
+  "name": "context-health",
+  "kind": "skill",
+  "main": "SKILL.md",
+  "files": {
+    "research": "RESEARCH.md",
+    "changelog": "CHANGELOG.md",
+    "learnings": "LEARNINGS.md",
+    "data": "models.json",
+    "code": "ctxhealth.py",
+    "tests": "TESTS.md"
+  },
+  "protocol": "MAINTENANCE.md",
+  "source": null,
+  "topic": "LLM context windows and long-context degradation (context rot, MRCR, needle benchmarks) for current Claude, GPT, Gemini and Grok models; per-harness context caps and auto-compaction thresholds; hook and transcript formats of Claude Code, Cowork, Copilot CLI, VS Code agent hooks, Codex CLI, Gemini CLI and Cursor; startup (initial) context size per model and platform: how much system prompt, tool schema and instruction-file prefix a model tolerates before performance drops, and the typical host prefix of each agent",
+  "tier": "fast",
+  "interval_days": 3,
+  "last_checked": "2026-11-06",
+  "next_due": null,
+  "verify_at_use": true,
+  "volatile_claims": [
+    {
+      "claim": "Copilot per-model context caps and the 1M opt-in: GitHub publishes no per-model cap numbers; a 1M opt-in exists for most current models (Claude Sonnet 4.6+, Opus 4.8/5/5.5, Haiku 5.5, Fable 5/5.1; GPT-5.3-Codex to GPT-6.1 Sol and Terra; Kimi K3) in VS Code and Copilot CLI only (`--context long_context`) (as of 2026-11-06; Copilot CLI 1.0.107's picker shows window sizes for some models, Opus 5.5 not checked)",
+      "checked": "2026-11-06"
+    },
+    {
+      "claim": "GPT-5.5 retired from Codex for ChatGPT sign-in on 2026-10-14; it stays in the API and API-key Codex sessions, where the 400K cap and 258K-353K effective window apply (community figures). GPT-6.1 Sol's default window in Codex is 500,000 tokens (official, learn.chatgpt.com/docs/models) (as of 2026-11-06)",
+      "checked": "2026-11-06"
+    },
+    {
+      "claim": "Copilot CLI events.jsonl usage record shape (not a stable API)",
+      "checked": "2026-11-06"
+    },
+    {
+      "claim": "Startup-context bands (models.json baseline.fractions, 10/20/30% of the effective window) are judgment estimates seeded 2026-09-05 pending evidence",
+      "checked": "2026-11-06"
+    },
+    {
+      "claim": "CLAUDE_CODE_ENTRYPOINT=claude-vscode as the VS Code extension marker (L-008)",
+      "checked": "2026-11-06"
+    },
+    {
+      "claim": "GPT-6 Sol / Luna windows: 1.05M total, 922K input + 128K output; input past 272K billed at 2x input and 1.5x output (Sol from developers.openai.com/api/docs/models/gpt-6-sol; Luna secondary) (as of 2026-11-06)",
+      "checked": "2026-11-06"
+    },
+    {
+      "claim": "Opus 5.5 caps: Cursor's docs give up to 1M with no separate long-context multiplier and a 300K default in search snippets only; forum reports say the picker's Context option sets 1M on most individual plans, while legacy request-based plans need Max Mode at API rate +20%. Copilot states no default (200K assumed; its 1M opt-in is listed on supported-models but pricing shows only a Default tier) (as of 2026-11-06)",
+      "checked": "2026-11-06"
+    },
+    {
+      "claim": "Selection-noise similarity thresholds (TF-IDF cosine 0.45 / 0.65) are uncalibrated inference; no study validates a lexical proxy",
+      "checked": "2026-11-06"
+    }
+  ],
+  "contradiction": null,
+  "events": [
+    {
+      "date": "2026-12-15",
+      "label": "Haiku 4.5 earliest retirement",
+      "settle_days": 2.0
+    }
+  ],
+  "streak": {
+    "quiet": 0,
+    "pinned_min": 0,
+    "pinned_max": 0,
+    "vau_quiet": 0
+  },
+  "history": [
+    {
+      "date": "2026-09-02",
+      "m": null,
+      "interval_after": 14,
+      "note": "created from initial research (4 subagents, ~180 tool calls); models.json seeded; Codex/Copilot parsers unverified against live files"
+    },
+    {
+      "date": "2026-09-17",
+      "m": 0.6,
+      "interval_after": 3.5,
+      "note": "GPT-6 Astra + GPT-5.6 families added; Gemini per-model MRCR; skill-listing docs verified; Codex Astra count caveat; MAINTENANCE.md linked to plugin"
+    },
+    {
+      "date": "2026-09-22",
+      "m": 0.35,
+      "interval_after": 3,
+      "note": "GPT-6 Sol/Luna family (922K input); Opus 5.5 recorded + system card read (ProgramBench only, no retrieval score); Claude Code meter fix is 2.1.273; Copilot/Cursor/Codex notes; tooling and testing quiet"
+    },
+    {
+      "date": "2026-09-26",
+      "m": 0.45,
+      "interval_after": 3,
+      "note": "Codex GPT-6 Sol 272K cap, Sol primary source, MCP instructions in /context, plugin eval limits; cost: searches 18 · fetches 22 · tool calls 50"
+    },
+    {
+      "date": "2026-09-29",
+      "m": 0.35,
+      "interval_after": null,
+      "note": "Grok 4.7 to the 500K family, Sonnet 5.5 and the sonnet alias by provider, contextburn cost U-curve noted; unittest 47 OK; cost: searches 16 · fetches 25 · tool calls 47"
+    },
+    {
+      "date": "2026-09-29",
+      "m": 0.0,
+      "interval_after": null,
+      "note": "claims re-checked by the same-day refresh (R-20260929-1 to 3, all still open or quiet); L-008 marker confirmed live: CLAUDE_CODE_ENTRYPOINT=claude-vscode"
+    },
+    {
+      "date": "2026-10-14",
+      "m": 0.2,
+      "interval_after": null,
+      "note": "verify-at-use claims re-checked 2026-10-14 (one search each); changed claims rewritten"
+    },
+    {
+      "date": "2026-11-06",
+      "m": 0.35,
+      "interval_after": null,
+      "note": "use-time claims pass: GPT-5.5 left ChatGPT-login Codex; Cursor Opus 5.5 wording; Haiku 4.5 still active, event re-dated. cost: searches 6, fetches 38 shared with 3 other units"
+    }
+  ],
+  "counts": {
+    "learnings": 10,
+    "changes": 8,
+    "research": 14,
+    "tests": 1
+  },
+  "consolidate_every": 25,
+  "version": "1.5.1",
+  "tests": {
+    "last_run": "2026-11-15T13:51",
+    "harness": "claude -p",
+    "env": "windows",
+    "cases": 8,
+    "passed": 8,
+    "failed": 0,
+    "failing": [],
+    "last_failure": null,
+    "research_after_days": null
+  }
+}
