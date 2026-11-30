@@ -124,7 +124,7 @@
     "tests": 1
   },
   "consolidate_every": 25,
-  "version": "1.5.0",
+  "version": "1.5.1",
   "tests": {
     "last_run": "2026-11-15T13:51",
     "harness": "claude -p",
