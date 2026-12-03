@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# harvestwright: pixel-agents https://github.com/pixel-agents-hq/pixel-agents/blob/main/server/src/contextUsage.ts pa-widen - 2026-12-02 (window only widens to fit observed context, MIT, written fresh)
 # harvestwright: kitaekatt-statusline https://github.com/kitaekatt/plugins-kit/tree/main/plugins/claude-ui-kit tier - 2026-11-28 (quota snapshot idea, MIT, written fresh)
 """
 ctxhealth.py - context health for AI coding agents (cross-agent harness).
@@ -288,6 +289,24 @@ def compaction_fraction(models, harness, hw):
     return None
 
 
+WINDOW_TIERS = (200000, 400000, 1000000, 2000000)
+
+
+def widen_window(tokens, window, source):
+    """A context larger than the assumed window proves the window is larger.
+
+    Only ever widens (a compacted session stays in its big window); picks the
+    smallest known tier that fits, or a multiple of the largest.
+    """
+    if not window or tokens <= window:
+        return window, source
+    for tier in WINDOW_TIERS:
+        if tier >= tokens:
+            return tier, "widened"
+    top = WINDOW_TIERS[-1]
+    return -(-tokens // top) * top, "widened"
+
+
 def evaluate(models, cfg, tokens, model_id, agent, path=None, window_hint=None, one_m_hint=False):
     fam, norm, one_m = find_family(models, model_id)
     one_m = one_m or one_m_hint
@@ -297,6 +316,9 @@ def evaluate(models, cfg, tokens, model_id, agent, path=None, window_hint=None, 
         hw, hw_src = int(window_hint), "reported"
     else:
         hw, hw_src = harness_window(models, cfg, harness, fam, one_m)
+    hw, hw_src = widen_window(int(tokens), hw, hw_src)
+    if tokens > native and fam.get("unknown"):
+        native = hw
     profile = cfg.get("profile", "balanced")
     if not isinstance((models.get("profiles") or {}).get(profile), dict):
         profile = "balanced"

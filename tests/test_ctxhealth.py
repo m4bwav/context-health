@@ -881,3 +881,17 @@ class TestSelection(Base):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class WidenWindowTest(unittest.TestCase):
+    def test_window_widens_when_context_exceeds_it(self):
+        m, cfg = ch.load_models(), {}
+        for mid in ("some-new-model-x", "claude-sonnet-4-5"):
+            r = ch.evaluate(m, cfg, 450000, mid, "claude")
+            self.assertEqual((r["harness_window"], r["harness_window_source"]), (1000000, "widened"))
+            self.assertLessEqual(r["pct_harness"], 100)
+            self.assertEqual(r["compaction"], 0)
+        r = ch.evaluate(m, cfg, 150000, "claude-sonnet-4-5", "claude")
+        self.assertEqual(r["harness_window"], 200000)
+        self.assertNotEqual(r["harness_window_source"], "widened")
+        self.assertEqual(ch.widen_window(2500000, 200000, "native"), (4000000, "widened"))
