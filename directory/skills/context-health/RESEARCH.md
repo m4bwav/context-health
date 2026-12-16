@@ -80,6 +80,14 @@ Best sources (primary first): platform.claude.com/docs (models overview, context
 
 ## Findings log
 
+### R-20261216-1 · 2026-12-16 · Practice: frequent compaction costs frontier models little accuracy
+- harvestwright: 2611.05306 https://arxiv.org/abs/2611.05306 tier - 2026-12-16
+- Summary: "You don't need long context" (arXiv 2611.05306) compacts often and keeps contexts short on six long-horizon and seven long-input benchmarks. Opus 4.5 and GPT 5.6 Sol moved by -3.7 to +5.6 points against full context; reading inputs from files by range beat pasting them whole (0 to +40 points); even one action per context nearly held accuracy at a median peak of 7-9K tokens. Later tokens cost more to generate (up to 7x on open-weight models). This backs early handoff at CAUTION as close to accuracy-neutral: no reason to soften the recommendation for fear of losing context.
+- Track: practice
+- Sources: https://arxiv.org/abs/2611.05306
+- Magnitude: 0.2
+- Applied: note
+
 ### R-20260929-3 · 2026-09-29 · Practice, tooling, testing: Copilot CLI 80% confirmed; a cost U-curve; plugin-eval resume fixtures
 - Summary: arXiv 2609.32961 (13M Copilot sessions) lists the Copilot CLI compaction trigger at 80%, confirming the per-agent note; sessions that compacted served 44.2% of tokens and the median compaction removed 72.8%. arsentev-ai/contextburn (MIT, MCP registry v0.2.1) reads Claude Code jsonl locally and reports the share of billed tokens that were context re-reads (94.4% over 168 sessions); its companion report finds cost U-shaped in session length (clearing after every task cost 25.3% more than every third task, never clearing 15.6% more). It measures cost, not quality, and has no bands, so it complements this unit rather than duplicating it. CliffCompaction (arXiv 2609.26779) compacts only by truncation. Testing: plugin eval cases can name a `.jsonl` in `context.history_file` and resume it (claude-code-hubbub #52 on 2.1.271), a closer fixture than `CTX status --file`; whether SessionStart fires on resume with `context_tokens` is untested, and UserPromptSubmit did not fire in the earlier sandbox pilot. Quiet: MRCR table (no 5.x, GPT-6, Grok 4.7 entries), Gemini CLI nightlies only, Cursor, Copilot CLI 1.0.89/90, claude-hud 28.2K stars.
 - Track: practice, tooling, testing
