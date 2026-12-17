@@ -1,7 +1,7 @@
 {
   "name": "context-health",
   "icon": "./.claude-plugin/icon.png",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "description": "Cross-agent context health: warns when a session's context is large enough to degrade the running model, using research-derived per-model bands that refresh themselves (evergreen). The measuring script, hooks and status line are in the GitHub repository.",
   "author": {
     "name": "Mark Rogers"
