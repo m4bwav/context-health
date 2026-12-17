@@ -26,7 +26,7 @@ never raise, never block the agent, and print nothing on error
   python ctxhealth.py config [get KEY | set KEY VALUE]
   python ctxhealth.py sniff FILE
   python ctxhealth.py fresh | checked --m M [--note TEXT]
-  python ctxhealth.py pins extract TRANSCRIPT [--out FILE] [--json]   rules the user typed in chat -> pins file
+  python ctxhealth.py pins extract TRANSCRIPT [--out FILE] [--json] [--model ollama:NAME]   rules the user typed in chat -> pins file
   python ctxhealth.py pins emit                    stdin: SessionStart hook JSON; prints pins when source=compact
   python ctxhealth.py pack [--out DIR]
   python ctxhealth.py version
@@ -44,7 +44,7 @@ import sys
 import time
 import zipfile
 
-VERSION = "1.6.0"
+VERSION = "1.7.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL_DIR = HERE
 MODELS_PATH = os.path.join(HERE, "models.json")
@@ -2414,12 +2414,13 @@ def is_pin(sentence):
     return bool(_PIN_IMPERATIVE.search(s) or _PIN_DECLARATIVE.search(s) or _PIN_NO_START.match(s))
 
 
-def extract_pins(texts, cap=PIN_CAP_CHARS):
+def extract_pins(texts, cap=PIN_CAP_CHARS, keep=None):
     """Constraint-shaped sentences from the user's turns, deduplicated; newest kept when over the cap."""
+    keep = keep or is_pin
     seen, pins = set(), []
     for t in texts:
         for s in pin_sentences(t):
-            if not is_pin(s):
+            if not keep(s):
                 continue
             if len(s) > PIN_LINE_CHARS:
                 s = s[:PIN_LINE_CHARS - 3].rstrip() + "..."
@@ -2431,6 +2432,86 @@ def extract_pins(texts, cap=PIN_CAP_CHARS):
     while pins and sum(len(p) + 3 for p in pins) > cap:
         pins.pop(0)
     return pins
+
+
+# Model extractor (`pins extract --model ollama:NAME`): regex misses rules stated declaratively
+# ("the repo is read-only"), the paper's main finding (arXiv 2608.11242, 2608.22752). A local
+# Ollama model is asked per user turn which sentences set a standing rule; its answer is mapped
+# back to the turn's own sentences so pins stay verbatim. Any model failure falls back to regex
+# for that turn. Server: CTXHEALTH_OLLAMA_URL, else OLLAMA_HOST, else 127.0.0.1:11434.
+PIN_MODEL_PROMPT = (
+    "Below is one message a user sent to an AI coding assistant. Copy out every sentence or clause that "
+    "constrains how the assistant must do its work: what it must or must not do, what to ignore or skip, "
+    "limits and counts (how many, how much, at most), conditions (only when, before, after), permissions "
+    "granted or withheld, who may see or share the result, and what to leave for the user to decide. "
+    "Plain statements count too ('the repo is read-only', 'you have permissions'). Do NOT copy the "
+    "request itself (what to build, fix, find, write or research), steps of the task, facts, "
+    "background, questions or chit-chat: only the rules that limit how it is done. Most messages "
+    "have none or one. Copy each exactly as written, one per line, no numbering or commentary. "
+    "If there is none, reply NONE.\n\nMESSAGE:\n%s")
+PIN_MODEL_TURN_CHARS = 6000
+
+
+def ollama_url():
+    u = os.environ.get("CTXHEALTH_OLLAMA_URL") or os.environ.get("OLLAMA_HOST") or "127.0.0.1:11434"
+    if not u.startswith("http"):
+        u = "http://" + u
+    return u.rstrip("/")
+
+
+def ollama_generate(model, prompt, timeout=120):
+    import urllib.request
+    body = json.dumps({"model": model, "prompt": prompt, "stream": False, "think": False,
+                       "options": {"temperature": 0, "num_predict": 400}}).encode("utf-8")
+    req = urllib.request.Request(ollama_url() + "/api/generate", data=body,
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode("utf-8")).get("response", "")
+
+
+def _pin_words(s):
+    return set(re.findall(r"[a-z0-9']+", s.lower()))
+
+
+def match_model_lines(text, answer):
+    """Map the model's lines back to sentences of the turn (verbatim pins, no invented text)."""
+    sents = list(pin_sentences(text))
+    out = []
+    for ln in answer.splitlines():
+        ln = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s*", "", ln).strip(" \t\"'")
+        if not ln or ln.upper().startswith("NONE"):
+            continue
+        w = _pin_words(ln)
+        best, score = None, 0.0
+        for s in sents:
+            ws = _pin_words(s)
+            if not ws or not w:
+                continue
+            sc = len(w & ws) / float(len(w))  # share of the model's line found in the sentence
+            if sc > score:
+                best, score = s, sc
+        if best and score >= 0.8 and best not in out and len(best) >= 6 and not best.endswith("?"):
+            out.append(best)
+    return out
+
+
+def model_sentences(texts, model, generate=None):
+    """Rule sentences per turn chosen by a model; a failed call uses regex for that turn."""
+    generate = generate or ollama_generate
+    res = []
+    for t in texts:
+        try:
+            ans = generate(model, PIN_MODEL_PROMPT % t[:PIN_MODEL_TURN_CHARS])
+            res.append(match_model_lines(t, ans))
+        except Exception as e:
+            dbg("pins model: %r" % e)
+            res.append([s for s in pin_sentences(t) if is_pin(s)])
+    return res
+
+
+def extract_pins_model(texts, model, cap=PIN_CAP_CHARS, generate=None):
+    joined = ["\n".join(ss) for ss in model_sentences(texts, model, generate)]
+    return extract_pins(joined, cap=cap, keep=lambda s: True)
 
 
 def pins_path(session):
@@ -2449,7 +2530,15 @@ def cmd_pins(a):
         if not a.transcript or not os.path.exists(winpath(a.transcript)):
             print("pins extract: transcript not found: %s" % a.transcript, file=sys.stderr)
             return 2
-        pins = extract_pins(pin_user_texts(a.transcript))
+        model = a.model or os.environ.get("CTXHEALTH_PINS_MODEL") or ""
+        texts = pin_user_texts(a.transcript)
+        if model:
+            if not model.startswith("ollama:"):
+                print("pins extract: --model must be ollama:NAME", file=sys.stderr)
+                return 2
+            pins = extract_pins_model(texts, model[len("ollama:"):])
+        else:
+            pins = extract_pins(texts)
         out = a.out or pins_path(os.path.splitext(os.path.basename(a.transcript))[0])
         os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
         with open(out, "w", encoding="utf-8", newline="\n") as f:
@@ -2557,6 +2646,7 @@ def main(argv=None):
     s.add_argument("--file", help="emit: pins file to print when no transcript is readable")
     s.add_argument("--force", action="store_true", help="emit even when the hook source is not compact")
     s.add_argument("--no-stdin", action="store_true", help="emit: do not read hook JSON from stdin")
+    s.add_argument("--model", help="extract: ollama:NAME picks rules with a local model (env CTXHEALTH_PINS_MODEL; regex when unset or on failure)")
     s.add_argument("--json", action="store_true")
     s.set_defaults(fn=cmd_pins)
     s = sp.add_parser("version")
