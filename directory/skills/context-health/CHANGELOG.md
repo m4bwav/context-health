@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md), `models.json`, `ctxhealth.py` and the comp
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers. Bump the plugin version when a packaged file changes.
 
+### C-20261216-1 · 2026-12-16 · Compaction pins: `pins extract` and `pins emit` (v1.6.0)
+- because: technique harvest (arXiv 2608.22752 "What Compaction Destroys", CC BY 4.0; idea only: re-inserting regex-detected constraints after compression recovers about half of what type-blind compaction loses; the paper's code carries no licence and was not opened)
+- files: ctxhealth.py (pin_user_texts, extract_pins, cmd_pins, `pins` parser, usage), tests/test_ctxhealth.py (PinsTest: synthetic 10-rule/10-chat fixture, dedupe and cap, emit only on source=compact), SKILL.md (Step 3: compaction pins and the SessionStart snippet), version 1.6.0 in plugin.json, .claude-plugin/plugin.json, ctxhealth.py, SKILL.md, models.json, evergreen.json
+- Rules typed only in chat live nowhere but the transcript, so compaction can drop them. `pins extract` keeps the user's constraint-shaped sentences (imperatives and a few plain-statement forms; pasted blocks, tool results, meta lines and compact summaries skipped), deduplicated, capped near 400 tokens. `pins emit` prints them for a SessionStart hook with `source` = `compact`, nothing otherwise; `install` does not add it. Measured on real sessions (hand labels): tuning 12 of 14 rules, 0 false pins; held-out 2 of 7, 2 false pins: most misses are declarative rules, as the paper found for regex.
+
 ### C-20261129-1 · 2026-11-29 · Directory edition for the Claude plugin directory (v1.5.1)
 - because: user request (the directory refused the plugin: from non-Verified organizations it accepts only Markdown, text, JSON, YAML and raster images, so `ctxhealth.py` and the hooks were rejected)
 - files: dev/build_directory.py (new), directory/ (generated), version 1.5.1 in plugin.json, .claude-plugin/plugin.json, ctxhealth.py, SKILL.md, models.json, evergreen.json

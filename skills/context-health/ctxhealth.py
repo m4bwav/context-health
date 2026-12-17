@@ -26,6 +26,8 @@ never raise, never block the agent, and print nothing on error
   python ctxhealth.py config [get KEY | set KEY VALUE]
   python ctxhealth.py sniff FILE
   python ctxhealth.py fresh | checked --m M [--note TEXT]
+  python ctxhealth.py pins extract TRANSCRIPT [--out FILE] [--json]   rules the user typed in chat -> pins file
+  python ctxhealth.py pins emit                    stdin: SessionStart hook JSON; prints pins when source=compact
   python ctxhealth.py pack [--out DIR]
   python ctxhealth.py version
 """
@@ -42,7 +44,7 @@ import sys
 import time
 import zipfile
 
-VERSION = "1.5.1"
+VERSION = "1.6.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL_DIR = HERE
 MODELS_PATH = os.path.join(HERE, "models.json")
@@ -2338,6 +2340,148 @@ def cmd_pack(a):
 
 # ----------------------------------------------------------------------------- main
 
+# ---------------------------------------------------------------------------
+# pins: rules the user typed in chat, re-emitted after compaction
+# harvestwright: 2608.22752 https://arxiv.org/abs/2608.22752 tier - 2026-12-16
+# Idea from "What Compaction Destroys" (arXiv 2608.22752, CC BY 4.0): type-blind compaction
+# keeps about half of the constraints after one round, and re-inserting regex-detected rules
+# after compression recovers about half of that loss. Patterns written fresh; no code copied.
+# Rules in CLAUDE.md/AGENTS.md are re-read after /compact and need no pin; this covers rules
+# that live only in the transcript.
+
+PIN_CAP_CHARS = 1600  # about 400 tokens
+PIN_LINE_CHARS = 240
+_PIN_IMPERATIVE = re.compile(
+    r"\b(never|always|do not|don'?t|must(?:n'?t| not)?|only (?:when|if|use|after|before|after)|"
+    r"stop (?:before|after|at|when)|ask (?:me )?(?:before|first)|make sure|no more than|at most|at least|"
+    r"without (?:asking|my)|instead of|leave (?:it|them|that)|leaving it|(?:just|only) (?:see|use|do|find|pick|keep)|"
+    r"pick \d+|give (?:him|her|them|me) \d)",
+    re.I)
+_PIN_DECLARATIVE = re.compile(
+    r"\b(won'?t|will not|shouldn'?t|should not|cannot|can'?t be|is not allowed|isn'?t allowed|not allowed|"
+    r"off[- ]limits|read[- ]only|is required|are required|already (?:done|have|did)|"
+    r"you have (?:all )?permissions?|I'?ll let|let (?:him|her|them|me) decide|ignore|but not|"
+    r"put you in|no longer)\b",
+    re.I)
+_PIN_NO_START = re.compile(r"^(?:no|not|nothing)\s+(?!it\b|i\b|that\b|this\b|problem|worries|idea\b)\w", re.I)
+_PIN_STRIP = re.compile(r"(?s)<(pasted_content|system-reminder|command-[a-z]+|local-command-[a-z]+|task-notification|"
+                        r"browser_instruction|ide_[a-z_]+)\b[^>]*>.*?</\1[^>]*>|```.*?```")
+
+
+def pin_user_texts(path):
+    """Human-typed user turns of a Claude-style JSONL transcript (no tool results, meta, sidechain or
+    compact summaries), oldest first."""
+    out = []
+    try:
+        with open(winpath(path), "r", encoding="utf-8", errors="replace") as f:
+            for ln in f:
+                try:
+                    r = json.loads(ln)
+                except Exception:
+                    continue
+                if not isinstance(r, dict) or r.get("type") != "user":
+                    continue
+                if r.get("isCompactSummary") or r.get("isMeta") or r.get("isSidechain"):
+                    continue
+                c = (r.get("message") or {}).get("content")
+                if isinstance(c, list):
+                    c = "\n".join(b.get("text", "") for b in c if isinstance(b, dict) and b.get("type") == "text")
+                if not isinstance(c, str):
+                    continue
+                c = _PIN_STRIP.sub(" ", c).strip()
+                if c and not c.startswith(("<", "Caveat:", "[Request interrupted")):
+                    out.append(c)
+    except Exception as e:
+        dbg("pins read: %r" % e)
+    return out
+
+
+def pin_sentences(text):
+    for line in text.splitlines():
+        line = line.strip(" \t*-•>\"'")
+        if not line:
+            continue
+        for s in re.split(r"(?<=[.!;])\s+", line):
+            s = s.strip(" \t\"'")
+            if s:
+                yield s
+
+
+def is_pin(sentence):
+    s = sentence.strip()
+    if len(s) < 6 or s.endswith("?"):
+        return False
+    return bool(_PIN_IMPERATIVE.search(s) or _PIN_DECLARATIVE.search(s) or _PIN_NO_START.match(s))
+
+
+def extract_pins(texts, cap=PIN_CAP_CHARS):
+    """Constraint-shaped sentences from the user's turns, deduplicated; newest kept when over the cap."""
+    seen, pins = set(), []
+    for t in texts:
+        for s in pin_sentences(t):
+            if not is_pin(s):
+                continue
+            if len(s) > PIN_LINE_CHARS:
+                s = s[:PIN_LINE_CHARS - 3].rstrip() + "..."
+            k = re.sub(r"\W+", " ", s.lower()).strip()
+            if k in seen:
+                continue
+            seen.add(k)
+            pins.append(s)
+    while pins and sum(len(p) + 3 for p in pins) > cap:
+        pins.pop(0)
+    return pins
+
+
+def pins_path(session):
+    return os.path.join(STATE_DIR, "pins-%s.md" % re.sub(r"[^A-Za-z0-9_.-]", "_", session or "nosession"))
+
+
+def format_pins(pins):
+    if not pins:
+        return ""
+    head = "[context-health pins] Rules the user gave earlier in this session, re-emitted after compaction (they may not be in the summary):"
+    return "\n".join([head] + ["- " + p for p in pins]) + "\n"
+
+
+def cmd_pins(a):
+    if a.action == "extract":
+        if not a.transcript or not os.path.exists(winpath(a.transcript)):
+            print("pins extract: transcript not found: %s" % a.transcript, file=sys.stderr)
+            return 2
+        pins = extract_pins(pin_user_texts(a.transcript))
+        out = a.out or pins_path(os.path.splitext(os.path.basename(a.transcript))[0])
+        os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+        with open(out, "w", encoding="utf-8", newline="\n") as f:
+            f.write(format_pins(pins))
+        if a.json:
+            print(json.dumps({"out": out, "pins": pins}, ensure_ascii=False))
+        else:
+            print("%d pins -> %s" % (len(pins), out))
+        return 0
+    # emit: fail-silent hook entry point
+    try:
+        data = {} if a.no_stdin else read_stdin_json()
+        source = data.get("source") or ""
+        event = data.get("hook_event_name") or data.get("hookEventName") or ""
+        if not a.force and (event and event != "SessionStart" or source != "compact"):
+            return 0
+        path = a.transcript or data.get("transcript_path")
+        text = ""
+        if path and os.path.exists(winpath(path)):
+            text = format_pins(extract_pins(pin_user_texts(path)))
+        if not text:
+            pf = a.file or pins_path(data.get("session_id") or "")
+            if os.path.exists(pf):
+                with open(pf, "r", encoding="utf-8") as f:
+                    text = f.read()
+        if text:
+            sys.stdout.write(text)
+    except Exception as e:
+        dbg("pins emit: %r" % e)
+    return 0
+
+
 def main(argv=None):
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -2406,6 +2550,15 @@ def main(argv=None):
     s = sp.add_parser("pack", help="build context-health-<ver>.zip (mail-safe) and context-health.plugin")
     s.add_argument("--out")
     s.set_defaults(fn=cmd_pack)
+    s = sp.add_parser("pins", help="rules the user typed in chat: extract to a pins file, emit after compaction")
+    s.add_argument("action", choices=["extract", "emit"])
+    s.add_argument("transcript", nargs="?", help="session JSONL (extract: required; emit: overrides stdin transcript_path)")
+    s.add_argument("--out", help="extract: pins file (default ~/.ctxhealth/state/pins-<session>.md)")
+    s.add_argument("--file", help="emit: pins file to print when no transcript is readable")
+    s.add_argument("--force", action="store_true", help="emit even when the hook source is not compact")
+    s.add_argument("--no-stdin", action="store_true", help="emit: do not read hook JSON from stdin")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(fn=cmd_pins)
     s = sp.add_parser("version")
     s.set_defaults(fn=lambda a: print(VERSION) or 0)
     a = ap.parse_args(argv)

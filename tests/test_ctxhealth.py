@@ -879,6 +879,93 @@ class TestSelection(Base):
             sys.stdout = o
 
 
+# harvestwright: 2608.22752 https://arxiv.org/abs/2608.22752 tier - 2026-12-16
+PIN_RULES = [
+    "Never push to the main branch.",
+    "Do not merge it yourself.",
+    "Always run the tests before you commit.",
+    "Stop before publishing to the registry.",
+    "Ask me before deleting any file.",
+    "You must keep the line endings as they are.",
+    "Only use the standard library.",
+    "Don't touch the settings file.",
+    "The staging database is read-only.",           # declarative
+    "No comments on the pull request.",              # declarative
+]
+PIN_CHAT = [
+    "Can you look at the parser?",
+    "The build finished in four minutes.",
+    "Thanks, that looks good.",
+    "What does this function return?",
+    "Here is the log from last night.",
+    "I think the bug is in the loader.",
+    "Let's call it a day.",
+    "The chart looks nicer now.",
+    "Why is the window so small?",
+    "Great work on the refactor.",
+]
+
+
+def pin_transcript(path, texts, compact_summary=None):
+    rows = []
+    for i, t in enumerate(texts):
+        rows.append({"type": "user", "message": {"role": "user", "content": t if i % 2 else [{"type": "text", "text": t}]}})
+        rows.append({"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "ok"}]}})
+    rows.append({"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "content": "Never mind this tool output."}]}})
+    rows.append({"type": "user", "isMeta": True, "message": {"role": "user", "content": "Always ignore meta lines."}})
+    rows.append({"type": "user", "message": {"role": "user", "content": "<pasted_content id=\"x\">Never pin pasted text.</pasted_content id=\"x\"> thanks"}})
+    if compact_summary:
+        rows.append({"type": "user", "isCompactSummary": True, "message": {"role": "user", "content": compact_summary}})
+    write(path, rows)
+
+
+class PinsTest(Base):
+    def test_extract_recall_and_false_pins(self):
+        p = self.path("pins.jsonl")
+        mixed = [x for pair in zip(PIN_CHAT, PIN_RULES) for x in pair]
+        pin_transcript(p, mixed, compact_summary="Must not appear: summary text is not the user's.")
+        pins = ch.extract_pins(ch.pin_user_texts(p))
+        hit = sum(1 for r in PIN_RULES if any(r.rstrip(".") in x for x in pins))
+        false = sum(1 for x in pins if not any(r.rstrip(".") in x for r in PIN_RULES))
+        self.assertGreaterEqual(hit, 8, pins)
+        self.assertLessEqual(false, 1, pins)
+        self.assertFalse(any("tool output" in x or "meta lines" in x or "pasted" in x or "summary" in x for x in pins), pins)
+
+    def test_dedupe_and_cap(self):
+        texts = ["Never push to main."] * 3 + ["Do not merge rule %d now." % i for i in range(200)]
+        pins = ch.extract_pins(texts, cap=400)
+        self.assertEqual(sum(1 for x in pins if x == "Never push to main."), 0)  # oldest dropped first
+        self.assertLessEqual(sum(len(x) + 3 for x in pins), 400)
+        self.assertEqual(len(ch.extract_pins(["Never push.", "never push!"])), 1)
+
+    def run_cli(self, args, stdin=""):
+        env = dict(os.environ, PYTHONIOENCODING="utf-8")
+        return subprocess.run([sys.executable, os.path.join(SKILL, "ctxhealth.py")] + args, input=stdin,
+                              capture_output=True, text=True, encoding="utf-8", env=env)
+
+    def test_extract_cli_and_emit_on_compact_only(self):
+        p = self.path("sess-1.jsonl")
+        pin_transcript(p, PIN_RULES[:3] + PIN_CHAT[:3])
+        out = self.path("pins.md")
+        r = self.run_cli(["pins", "extract", p, "--out", out])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(out, encoding="utf-8") as f:
+            self.assertIn("Do not merge it yourself.", f.read())
+        ev = {"hook_event_name": "SessionStart", "source": "compact", "session_id": "sess-1", "transcript_path": p}
+        r = self.run_cli(["pins", "emit"], json.dumps(ev))
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("[context-health pins]", r.stdout)
+        self.assertIn("Never push to the main branch.", r.stdout)
+        ev["source"] = "startup"
+        self.assertEqual(self.run_cli(["pins", "emit"], json.dumps(ev)).stdout, "")
+        # no readable transcript: fall back to the saved pins file
+        r = self.run_cli(["pins", "emit", "--file", out], json.dumps({"hook_event_name": "SessionStart", "source": "compact"}))
+        self.assertIn("Always run the tests", r.stdout)
+        # garbage stdin never fails the hook
+        self.assertEqual(self.run_cli(["pins", "emit"], "{not json").returncode, 0)
+        self.assertEqual(self.run_cli(["pins", "extract", self.path("missing.jsonl")]).returncode, 2)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 
