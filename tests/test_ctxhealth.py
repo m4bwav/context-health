@@ -965,6 +965,29 @@ class PinsTest(Base):
         self.assertEqual(self.run_cli(["pins", "emit"], "{not json").returncode, 0)
         self.assertEqual(self.run_cli(["pins", "extract", self.path("missing.jsonl")]).returncode, 2)
 
+    def test_model_extractor_with_fake_model(self):
+        # fake model: picks the declarative rule regex misses, paraphrases nothing, adds one unknown line
+        def fake(model, prompt):
+            self.assertEqual(model, "m1")
+            if "staging database" in prompt:
+                return "1. The staging database belongs to the billing team.\nsomething the user never wrote"
+            return "NONE"
+        texts = ["Please tidy the parser. The staging database belongs to the billing team.", "Thanks, looks good."]
+        self.assertEqual(ch.extract_pins(texts), [])  # regex misses the declarative form
+        self.assertEqual(ch.extract_pins_model(texts, "m1", generate=fake),
+                         ["The staging database belongs to the billing team."])
+
+        def boom(model, prompt):
+            raise OSError("no server")
+        # a failed call falls back to regex for that turn
+        self.assertEqual(ch.extract_pins_model(["Never push to main."], "m1", generate=boom), ["Never push to main."])
+
+    def test_model_flag_rejects_unknown_backend(self):
+        p = self.path("sess-2.jsonl")
+        pin_transcript(p, PIN_RULES[:1])
+        r = self.run_cli(["pins", "extract", p, "--out", self.path("x.md"), "--model", "openai:gpt"])
+        self.assertEqual(r.returncode, 2)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

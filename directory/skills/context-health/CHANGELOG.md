@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md), `models.json`, `ctxhealth.py` and the comp
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers. Bump the plugin version when a packaged file changes.
 
+### C-20261216-2 · 2026-12-16 · `pins extract --model ollama:NAME` (v1.7.0)
+- because: technique harvest (arXiv 2608.11242 "Lost in Context Compaction"; with 2608.22752, regex misses rules stated declaratively and a model classifier catches more; idea only, no code copied)
+- files: ctxhealth.py (PIN_MODEL_PROMPT, ollama_generate, match_model_lines, model_sentences, extract_pins_model, `--model` on `pins`), tests/test_ctxhealth.py (PinsTest: fake model extractor, regex fallback on a failed call, unknown backend refused), version 1.7.0 in plugin.json, .claude-plugin/plugin.json, ctxhealth.py, SKILL.md, models.json, evergreen.json
+- Opt-in: `--model ollama:NAME` (or env CTXHEALTH_PINS_MODEL) asks a local Ollama model (CTXHEALTH_OLLAMA_URL, else OLLAMA_HOST, else 127.0.0.1:11434) per user turn which sentences limit how the work is done, then maps its lines back to the turn's own sentences so pins stay verbatim; a failed call uses regex for that turn. Regex stays the default. Measured with a 12B local model, same hand labels as C-20261216-1: tuning 12 of 14 rules with 6 false pins of 16 (regex 12 of 14, 0 false); held-out 2 of 7 with 2 false of 4, the same as regex; about 6 to 9 seconds per session. No hook wiring: the held-out bar (5 of 7, at most 1 false pin) was not met.
+
 ### C-20261216-1 · 2026-12-16 · Compaction pins: `pins extract` and `pins emit` (v1.6.0)
 - because: technique harvest (arXiv 2608.22752 "What Compaction Destroys", CC BY 4.0; idea only: re-inserting regex-detected constraints after compression recovers about half of what type-blind compaction loses; the paper's code carries no licence and was not opened)
 - files: ctxhealth.py (pin_user_texts, extract_pins, cmd_pins, `pins` parser, usage), tests/test_ctxhealth.py (PinsTest: synthetic 10-rule/10-chat fixture, dedupe and cap, emit only on source=compact), SKILL.md (Step 3: compaction pins and the SessionStart snippet), version 1.6.0 in plugin.json, .claude-plugin/plugin.json, ctxhealth.py, SKILL.md, models.json, evergreen.json
