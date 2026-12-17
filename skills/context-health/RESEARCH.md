@@ -80,6 +80,18 @@ Best sources (primary first): platform.claude.com/docs (models overview, context
 
 ## Findings log
 
+### R-20261216-3 · 2026-12-16 · Practice: AutoCompact review criteria for compaction
+- harvestwright: 2610.02163 https://arxiv.org/abs/2610.02163 tier - 2026-12-16
+- Summary: AutoCompact (arXiv:2610.02163, read 2026-12-16; harvest paper 2610.02163). A judge reviewed compaction on three criteria: compact once a stage is resolved; the summary keeps conclusions, code and workspace state, and remaining actions; after compacting, do not redo recorded work and the next action must fit the recorded state. Proactive compaction with a length fallback scored 39.6 vs 32.7 for length-triggered compaction on SWE-bench Verified (one model). 158 of 161 local HANDOFF.md files already carry state plus a next action, so no lint was built.
+- Track: practice
+- Sources: https://arxiv.org/abs/2610.02163
+
+### R-20261216-2 · 2026-12-16 · Open question: model-edited context as a file
+- harvestwright: 2609.37725 https://arxiv.org/abs/2609.37725 tier - 2026-12-16
+- Summary: Context Language Models (arXiv:2609.37725, read 2026-12-16; harvest paper 2609.37725). A model that edits its own live context as a file scored 59.4% on BrowseComp-Plus at 32K context, 11.4% relative above a summary baseline with 21.5% fewer FLOPs; it needs a custom harness or training, and our hosts do not let the model edit its own context. Two points carry over: one sentence in the prompt steers the compaction policy (for example, back up state before compacting, which is the write-HANDOFF-first habit), and an editable or summarised context can carry injected instructions forward.
+- Track: practice
+- Sources: https://arxiv.org/abs/2609.37725
+
 ### R-20261216-1 · 2026-12-16 · Practice: frequent compaction costs frontier models little accuracy
 - harvestwright: 2611.05306 https://arxiv.org/abs/2611.05306 tier - 2026-12-16
 - Summary: "You don't need long context" (arXiv 2611.05306) compacts often and keeps contexts short on six long-horizon and seven long-input benchmarks. Opus 4.5 and GPT 5.6 Sol moved by -3.7 to +5.6 points against full context; reading inputs from files by range beat pasting them whole (0 to +40 points); even one action per context nearly held accuracy at a median peak of 7-9K tokens. Later tokens cost more to generate (up to 7x on open-weight models). This backs early handoff at CAUTION as close to accuracy-neutral: no reason to soften the recommendation for fear of losing context.
