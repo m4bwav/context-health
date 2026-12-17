@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md), `models.json`, `ctxhealth.py` and the comp
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers. Bump the plugin version when a packaged file changes.
 
+### C-20261217-1 · 2026-12-17 · `pins extract --model` fails fast on a dead server (v1.7.1)
+- because: an independent check found that an unroutable Ollama URL cost about 21 s (the OS connect timeout) per user turn before the regex fallback ran
+- files: ctxhealth.py (ollama_generate: 3 s connect probe; model_sentences: after the first failure, regex for the rest of the run), tests/test_ctxhealth.py (one failed call then regex only; refused port fails in under 5 s), version 1.7.1 in plugin.json, .claude-plugin/plugin.json, ctxhealth.py, SKILL.md, models.json, evergreen.json
+- An unreachable server now costs one short connect timeout per run instead of one OS timeout per turn.
+
 ### C-20261216-2 · 2026-12-16 · `pins extract --model ollama:NAME` (v1.7.0)
 - because: technique harvest (arXiv 2608.11242 "Lost in Context Compaction"; with 2608.22752, regex misses rules stated declaratively and a model classifier catches more; idea only, no code copied)
 - files: ctxhealth.py (PIN_MODEL_PROMPT, ollama_generate, match_model_lines, model_sentences, extract_pins_model, `--model` on `pins`), tests/test_ctxhealth.py (PinsTest: fake model extractor, regex fallback on a failed call, unknown backend refused), version 1.7.0 in plugin.json, .claude-plugin/plugin.json, ctxhealth.py, SKILL.md, models.json, evergreen.json

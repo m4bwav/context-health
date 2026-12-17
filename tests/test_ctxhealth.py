@@ -982,6 +982,36 @@ class PinsTest(Base):
         # a failed call falls back to regex for that turn
         self.assertEqual(ch.extract_pins_model(["Never push to main."], "m1", generate=boom), ["Never push to main."])
 
+    def test_model_failure_skips_model_for_rest_of_run(self):
+        calls = []
+
+        def boom(model, prompt):
+            calls.append(1)
+            raise OSError("unreachable")
+        texts = ["Never push to main.", "Do not merge it yourself.", "Always run the tests."]
+        pins = ch.extract_pins_model(texts, "m1", generate=boom)
+        self.assertEqual(len(calls), 1)  # one failure, then regex only
+        self.assertEqual(len(pins), 3)
+
+    def test_unreachable_server_fails_fast(self):
+        import socket
+        srv = socket.socket()
+        srv.bind(("127.0.0.1", 0))
+        port = srv.getsockname()[1]
+        srv.close()  # nothing listens: refused at once
+        old = os.environ.get("CTXHEALTH_OLLAMA_URL")
+        os.environ["CTXHEALTH_OLLAMA_URL"] = "http://127.0.0.1:%d" % port
+        try:
+            t0 = time.time()
+            with self.assertRaises(OSError):
+                ch.ollama_generate("m1", "x", connect_timeout=1)
+            self.assertLess(time.time() - t0, 5)
+        finally:
+            if old is None:
+                os.environ.pop("CTXHEALTH_OLLAMA_URL", None)
+            else:
+                os.environ["CTXHEALTH_OLLAMA_URL"] = old
+
     def test_model_flag_rejects_unknown_backend(self):
         p = self.path("sess-2.jsonl")
         pin_transcript(p, PIN_RULES[:1])

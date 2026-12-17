@@ -44,7 +44,7 @@ import sys
 import time
 import zipfile
 
-VERSION = "1.7.0"
+VERSION = "1.7.1"
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL_DIR = HERE
 MODELS_PATH = os.path.join(HERE, "models.json")
@@ -2459,8 +2459,13 @@ def ollama_url():
     return u.rstrip("/")
 
 
-def ollama_generate(model, prompt, timeout=120):
+def ollama_generate(model, prompt, timeout=120, connect_timeout=3):
+    import socket
+    import urllib.parse
     import urllib.request
+    u = urllib.parse.urlsplit(ollama_url())
+    # fail fast on an unreachable server (the OS connect timeout is about 21 s on Windows)
+    socket.create_connection((u.hostname, u.port or 80), timeout=connect_timeout).close()
     body = json.dumps({"model": model, "prompt": prompt, "stream": False, "think": False,
                        "options": {"temperature": 0, "num_predict": 400}}).encode("utf-8")
     req = urllib.request.Request(ollama_url() + "/api/generate", data=body,
@@ -2496,16 +2501,20 @@ def match_model_lines(text, answer):
 
 
 def model_sentences(texts, model, generate=None):
-    """Rule sentences per turn chosen by a model; a failed call uses regex for that turn."""
+    """Rule sentences per turn chosen by a model; after the first failed call the rest of the run
+    uses regex, so a dead server costs one connect timeout, not one per turn."""
     generate = generate or ollama_generate
-    res = []
+    res, failed = [], False
     for t in texts:
-        try:
-            ans = generate(model, PIN_MODEL_PROMPT % t[:PIN_MODEL_TURN_CHARS])
-            res.append(match_model_lines(t, ans))
-        except Exception as e:
-            dbg("pins model: %r" % e)
-            res.append([s for s in pin_sentences(t) if is_pin(s)])
+        if not failed:
+            try:
+                ans = generate(model, PIN_MODEL_PROMPT % t[:PIN_MODEL_TURN_CHARS])
+                res.append(match_model_lines(t, ans))
+                continue
+            except Exception as e:
+                dbg("pins model: %r; regex for the rest of the run" % e)
+                failed = True
+        res.append([s for s in pin_sentences(t) if is_pin(s)])
     return res
 
 
