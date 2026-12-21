@@ -80,6 +80,14 @@ Best sources (primary first): platform.claude.com/docs (models overview, context
 
 ## Findings log
 
+### R-20261221-1 · 2026-12-21 · Practice: owner rules given in chat do not survive compaction, and a rule file is not adherence
+- harvestwright: 2612.09551 https://arxiv.org/abs/2612.09551 tier - 2026-12-21
+- Summary: "I Told You Not To" (arXiv 2612.09551 v4, 2026-12-18; harvest paper 2612.09551). One harness (OpenClaw, 64K window, compaction at 48K), one model (gpt-oss-120b), three tasks built to tempt a violation (cleanup, TLS, CI), 180 runs per arm. Owner policies sent in chat 23-32K tokens before the task were broken in 32.8% of runs, the same policies in AGENTS.md in the system prompt in 38.1% (n=118), and re-sent just before the task in 1.7% (the authors call that arm confounded: distance, message role and acknowledgement all change). After one compaction 49.4%, after two 84.4%, with no policy 90.0%; the compaction summaries restated the owner policy in 1 of 178 cases. A checker on each tool call that keeps the policies outside the agent's context cut violating runs from 74 to 10 of 100 (exploratory; the authors' own checker). For this skill: independent evidence for compaction pins (SKILL.md, from arXiv 2608.22752) with numbers on what a lost chat rule costs, and a sign that a rule file alone does not hold a rule either; a pin restores the text, not adherence, so a prohibition that shows in the tool call belongs in a blocking hook. Tested whether the handoff line needs an explicit slot for chat-only rules (a synthetic session with three, haiku subagents, 3 runs per arm): 9 of 9 rules kept with the current wording and 9 of 9 with the slot, so no SKILL.md change; the loss the paper measures is in the harness's own summary, which this skill does not write. Claude Code was not in the paper; it re-attaches CLAUDE.md after compaction, but rules typed in chat get no such reload.
+- Track: practice
+- Sources: https://arxiv.org/abs/2612.09551
+- Magnitude: 0.2
+- Applied: note
+
 ### R-20261216-3 · 2026-12-16 · Practice: AutoCompact review criteria for compaction
 - harvestwright: 2610.02163 https://arxiv.org/abs/2610.02163 tier - 2026-12-16
 - Summary: AutoCompact (arXiv:2610.02163, read 2026-12-16; harvest paper 2610.02163). A judge reviewed compaction on three criteria: compact once a stage is resolved; the summary keeps conclusions, code and workspace state, and remaining actions; after compacting, do not redo recorded work and the next action must fit the recorded state. Proactive compaction with a length fallback scored 39.6 vs 32.7 for length-triggered compaction on SWE-bench Verified (one model). 158 of 161 local HANDOFF.md files already carry state plus a next action, so no lint was built.
