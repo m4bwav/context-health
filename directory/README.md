@@ -94,7 +94,7 @@ context-health/
   templates/AGENTS.md.snippet     paste into a repo's AGENTS.md for agents without hooks
 ```
 
-Entry points: [skills/context-health/SKILL.md](skills/context-health/SKILL.md) (the skill and its companions), [AGENTS.md](AGENTS.md) (rules for agents working here; [CLAUDE.md](CLAUDE.md) and `.github/copilot-instructions.md` point at it), [ai-docs/INDEX.md](ai-docs/INDEX.md) (what building it taught; layout in [ai-docs/README.md](ai-docs/README.md)).
+Entry points: [skills/context-health/SKILL.md](skills/context-health/SKILL.md) (the skill and its companions), [AGENTS.md](https://github.com/m4bwav/context-health/blob/master/AGENTS.md) (rules for agents working here; [CLAUDE.md](https://github.com/m4bwav/context-health/blob/master/CLAUDE.md) and `.github/copilot-instructions.md` point at it), [ai-docs/INDEX.md](https://github.com/m4bwav/context-health/blob/master/ai-docs/INDEX.md) (what building it taught; layout in [ai-docs/README.md](https://github.com/m4bwav/context-health/blob/master/ai-docs/README.md)).
 
 `python ctxhealth.py pack` rebuilds `context-health-<version>.zip` (mail-safe, with INSTALL.txt) and `context-health.plugin`; the release workflow runs it for every `vX.Y.Z` tag and attaches the zip to the GitHub Release.
 
