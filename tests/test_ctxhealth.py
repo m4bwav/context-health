@@ -1019,10 +1019,6 @@ class PinsTest(Base):
         self.assertEqual(r.returncode, 2)
 
 
-if __name__ == "__main__":
-    unittest.main(verbosity=2)
-
-
 class WidenWindowTest(unittest.TestCase):
     def test_window_widens_when_context_exceeds_it(self):
         m, cfg = ch.load_models(), {}
@@ -1035,3 +1031,14 @@ class WidenWindowTest(unittest.TestCase):
         self.assertEqual(r["harness_window"], 200000)
         self.assertNotEqual(r["harness_window_source"], "widened")
         self.assertEqual(ch.widen_window(2500000, 200000, "native"), (4000000, "widened"))
+
+
+class DirectoryTests(unittest.TestCase):
+    def test_the_directory_copy_is_current(self):
+        done = subprocess.run([sys.executable, os.path.join(os.path.dirname(HERE), "dev", "build_directory.py"), "--check"], stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, universal_newlines=True)
+        self.assertEqual(done.returncode, 0, done.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
