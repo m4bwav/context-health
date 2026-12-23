@@ -4,6 +4,15 @@ Every change to [SKILL.md](SKILL.md), `models.json`, `ctxhealth.py` and the comp
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers. Bump the plugin version when a packaged file changes.
 
+### C-20261221-2 · 2026-12-21 · Research: when to compact, and Opus 5.5 past 200K (arXiv 2612.05657)
+- because: R-20261221-2: Claude Code with Opus 5.5 ran to 356K tokens with no loss of success that could be measured, and compacting earlier cost more (https://arxiv.org/abs/2612.05657)
+- Supports the balanced bands and the wording at CAUTION. No band changed.
+
+### C-20261221-1 · 2026-12-21 · Research: rules given only in the chat get lost at compaction (arXiv 2612.09551)
+- because: R-20261221-1: summaries kept such rules in 1 of 178 cases, and violations went from 32.8% to 49.4% and then 84.4% (https://arxiv.org/abs/2612.09551)
+- files: RESEARCH.md
+- Backs the advice to pin rules before a compaction. No change in behaviour.
+
 ### C-20261217-1 · 2026-12-17 · `pins extract --model` fails fast on a dead server (v1.7.1)
 - because: an independent check found that an unroutable Ollama URL cost about 21 s (the OS connect timeout) per user turn before the regex fallback ran
 - files: ctxhealth.py (ollama_generate: 3 s connect probe; model_sentences: after the first failure, regex for the rest of the run), tests/test_ctxhealth.py (one failed call then regex only; refused port fails in under 5 s), version 1.7.1 in plugin.json, .claude-plugin/plugin.json, ctxhealth.py, SKILL.md, models.json, evergreen.json
