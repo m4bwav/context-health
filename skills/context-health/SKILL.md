@@ -138,4 +138,4 @@ re-injected after `/compact`, and `disable-model-invocation` skills never count.
 
 ## Maintenance
 
-This skill is an evergreen unit: [MAINTENANCE.md](MAINTENANCE.md) (protocol), [RESEARCH.md](RESEARCH.md) (evidence and search plan), [CHANGELOG.md](CHANGELOG.md), [LEARNINGS.md](LEARNINGS.md), `evergreen.json` (schedule). `CTX checked --m <0..1> --note "..."` records a refresh and reschedules. When the evergreen plugin is installed, `evergreen.py register <SKILL_DIR>` adds it to the audit.
+This skill is an evergreen unit: [MAINTENANCE.md](MAINTENANCE.md) (protocol), [RESEARCH.md](RESEARCH.md) (evidence and search plan), [CHANGELOG.md](CHANGELOG.md), [LEARNINGS.md](LEARNINGS.md), [TESTS.md](TESTS.md), `evergreen.json` (schedule). `CTX checked --m <0..1> --note "..."` records a refresh and reschedules. When the evergreen plugin is installed, `evergreen.py register <SKILL_DIR>` adds it to the audit.
