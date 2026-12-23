@@ -1,5 +1,7 @@
 # Research: context-health
 
+Related: [TESTS.md](TESTS.md).
+
 Findings that back [SKILL.md](SKILL.md) and the numbers in `models.json`. Changes they caused are logged in [CHANGELOG.md](CHANGELOG.md); procedural lessons live in [LEARNINGS.md](LEARNINGS.md); schedule and state in `evergreen.json`. Protocol: [MAINTENANCE.md](MAINTENANCE.md).
 
 Topic: LLM context windows and long-context degradation for current models; per-harness caps and auto-compaction; hook and transcript formats of the coding agents. Tier `fast`. Last refresh 2026-09-22; next due per `evergreen.json`.
