@@ -1,5 +1,7 @@
 # Learnings: context-health
 
+Related: [TESTS.md](TESTS.md).
+
 Procedural lessons for [SKILL.md](SKILL.md) and `ctxhealth.py`. Research findings live in [RESEARCH.md](RESEARCH.md); every change is logged in [CHANGELOG.md](CHANGELOG.md); state in `evergreen.json`. Format and write-time gate: [MAINTENANCE.md](MAINTENANCE.md) (Learnings). Retired entries go to LEARNINGS-ARCHIVE.md with a reason.
 
 Write an entry the moment a real signal happens: a user correction, the same error twice, a discovered workaround, an environment fact (a transcript path, a hook that does not fire, an interpreter quirk), a stated preference. Check existing entries first (add / update / retire / none). Trigger and Hypothesis are required. Promote after three confirmations; retire when harmful > helpful.
