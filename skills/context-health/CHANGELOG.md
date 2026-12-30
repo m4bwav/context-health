@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md), `models.json`, `ctxhealth.py` and the comp
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers. Bump the plugin version when a packaged file changes.
 
+### C-20261230-1 · 2026-12-30 · A damaged config or evergreen.json is not saved over (v1.7.2)
+- because: `config set` and `checked` took a file they could not read for an empty one and saved it again, so a cut or UTF-16 (Windows PowerShell 5 writes it) cost all other settings, or the unit's whole history, with exit code 0. Found with testwright's `badfile`
+- files: ctxhealth.py (load_cfg, load_config_file, write_json, cmd_config, cmd_checked, cmd_doctor, main), tests/test_ctxhealth.py, version 1.7.2 in plugin.json, .claude-plugin/plugin.json, ctxhealth.py, SKILL.md, models.json, evergreen.json
+- Both commands now name the file, write nothing and end with 1. `checked` looks at `evergreen.json` and `models.json` before it writes either. Hooks go on with the defaults, and `doctor` says that the config is ignored. The temporary file has the process number in its name, because the hooks of two sessions save the same files, and a write that fails leaves none behind.
+
 ### C-20261221-2 · 2026-12-21 · Research: when to compact, and Opus 5.5 past 200K (arXiv 2612.05657)
 - because: R-20261221-2: Claude Code with Opus 5.5 ran to 356K tokens with no loss of success that could be measured, and compacting earlier cost more (https://arxiv.org/abs/2612.05657)
 - Supports the balanced bands and the wording at CAUTION. No band changed.

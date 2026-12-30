@@ -4,10 +4,12 @@
 Synthetic transcripts follow the shapes documented in RESEARCH.md; the Claude shape is
 verified against live files, the Codex/Copilot shapes are from vendor docs and community
 dumps (see LEARNINGS.md L-003). Keep fixtures small; they only exercise the parsers."""
+import contextlib
 import io
 import json
 import time
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -440,6 +442,59 @@ class TestFreshAndPack(Base):
         finally:
             ch.EVERGREEN_PATH = old
             ch.MODELS_PATH = oldm
+
+    def test_a_damaged_file_is_not_saved_over(self):
+        files = {"CFG_PATH": ["config", "set", "cooldown_scale", "2"], "EVERGREEN_PATH": ["checked", "--m", "0"], "MODELS_PATH": ["checked", "--m", "0"]}
+        old = {name: getattr(ch, name) for name in files}
+        try:
+            for name in files:
+                setattr(ch, name, os.path.join(self.tmp, name))
+            for name, args in files.items():
+                for damage in (b'{"profile": "relaxed", "min_', b"", b"[]", b"null", b"\0" * 40, '{"profile": "relaxed"}'.encode("utf-16"), None):
+                    for other in files:
+                        shutil.copyfile(old["MODELS_PATH"], getattr(ch, other))
+                    path = getattr(ch, name)
+                    if damage is None:
+                        damage = b"\xef\xbb\xbf" + open(path, "rb").read()  # a byte order mark is no damage
+                    with open(path, "wb") as f:
+                        f.write(damage)
+                    good = damage.startswith(b"\xef")
+                    before = {other: open(getattr(ch, other), "rb").read() for other in files}
+                    err, out = io.StringIO(), io.StringIO()
+                    with contextlib.redirect_stderr(err), contextlib.redirect_stdout(out):
+                        code = ch.main(args)
+                    self.assertEqual(code, 0 if good else 1, (name, damage[:30]))
+                    if good:
+                        self.assertIn("profiles", load(path))
+                    else:
+                        self.assertIn("nothing was written", err.getvalue())
+                        self.assertEqual({other: open(getattr(ch, other), "rb").read() for other in files}, before, name)
+            with open(ch.CFG_PATH, "wb") as f:
+                f.write(b'{"profile": "relaxed", "min_')
+            self.assertEqual(ch.load_cfg()["profile"], "balanced")  # a hook goes on with the defaults
+            shutil.copyfile(old["MODELS_PATH"], ch.MODELS_PATH)
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                ch.cmd_doctor(None)
+            self.assertIn("config IGNORED", out.getvalue())
+        finally:
+            for name, path in old.items():
+                setattr(ch, name, path)
+
+    def test_a_write_that_fails_leaves_the_old_file_and_nothing_else(self):
+        p = os.path.join(self.tmp, "w", "a.json")
+        ch.write_json(p, {"a": 1})
+        real = os.replace
+
+        def refuse(*_):
+            raise PermissionError(13, "in use")
+        os.replace = refuse
+        try:
+            with self.assertRaises(PermissionError):
+                ch.write_json(p, {"a": 2})
+        finally:
+            os.replace = real
+        self.assertEqual(load(p), {"a": 1})
+        self.assertEqual(os.listdir(os.path.dirname(p)), ["a.json"])
 
     def test_pack(self):
         out = os.path.join(self.tmp, "out")
