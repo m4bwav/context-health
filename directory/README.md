@@ -57,6 +57,8 @@ Windows notes: the hook command uses `py -3` when the launcher exists (it avoids
 
 Claude Code plugin form: `claude --plugin-dir <path>/context-health`, or `/plugin marketplace add m4bwav/context-health` then `/plugin install context-health@context-health`, loads the skill and `hooks/hooks.json`. That form cannot add the status line and assumes `python` on PATH is Python 3, so prefer `install`; do not use both, the hook would fire twice (harmless, throttled, wasteful).
 
+Google Antigravity: `agy plugin install https://github.com/m4bwav/context-health`. That brings the skills; the hooks in `hooks/` are written for Claude Code and do not load there.
+
 `install` never overwrites a config it cannot parse (Gemini's settings.json may contain `//` comments): it reports SKIPPED and leaves the file alone. Every config it does rewrite gets a one-off `.bak-ctxhealth` copy next to it.
 
 ## Use
