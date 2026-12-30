@@ -44,7 +44,7 @@ import sys
 import time
 import zipfile
 
-VERSION = "1.7.1"
+VERSION = "1.7.2"
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL_DIR = HERE
 MODELS_PATH = os.path.join(HERE, "models.json")
@@ -112,6 +112,8 @@ def load_config_file(path):
     try:
         with open(path, "r", encoding="utf-8-sig") as f:
             obj = json.load(f)
+    except OSError as e:
+        raise ConfigError("cannot read %s (%s); nothing was written" % (path, e.strerror or e))
     except Exception as e:
         raise ConfigError("%s is not strict JSON (%s); edit it by hand, nothing was written" % (path, e))
     if not isinstance(obj, dict):
@@ -131,11 +133,15 @@ def write_config_file(path, obj):
 
 def write_json(path, obj):
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(obj, f, indent=2, ensure_ascii=False)
-        f.write("\n")
-    os.replace(tmp, path)
+    tmp = "%s.%d.tmp" % (path, os.getpid())  # one per process: hooks of two sessions write the same files
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(obj, f, indent=2, ensure_ascii=False)
+            f.write("\n")
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
 
 
 def tail_text(path, nbytes=TAIL_BYTES):
@@ -183,8 +189,11 @@ def load_models():
     return m
 
 
-def load_cfg():
-    cfg = read_json(CFG_PATH, {}) or {}
+def load_cfg(strict=False):
+    """Hooks must go on with the defaults when the file is damaged. A command that saves it again is `strict`."""
+    cfg = load_config_file(CFG_PATH)[0] if strict else read_json(CFG_PATH, {})
+    if not isinstance(cfg, dict):  # a number or a text stopped every hook in silence
+        cfg = {}
     cfg.setdefault("profile", "balanced")
     cfg.setdefault("min_band", "watch")
     cfg.setdefault("windows", {})
@@ -1810,7 +1819,7 @@ def cmd_models(a):
 
 
 def cmd_config(a):
-    cfg = load_cfg()
+    cfg = load_cfg(strict=True)
     if a.op == "set" and a.key:
         val = a.value
         if val is None:
@@ -1940,7 +1949,8 @@ def cmd_fresh(a):
 
 def cmd_checked(a):
     """Apply the evergreen hand rule (INTERVALS.md) and record the check."""
-    eg = read_json(EVERGREEN_PATH) or {}
+    eg, _ = load_config_file(EVERGREEN_PATH)  # both are saved again below: a damaged one must not become a nearly empty one
+    models, _ = load_config_file(MODELS_PATH)
     tier = eg.get("tier", "fast")
     lo, hi = tuple(eg.get("bounds_days") or TIER_BOUNDS.get(tier, (3, 21)))
     interval = float(eg.get("interval_days") or 14)
@@ -1973,7 +1983,6 @@ def cmd_checked(a):
     eg["contradiction"] = None
     eg.setdefault("history", []).append({"date": today(), "m": m, "interval_after": round(interval, 2), "note": a.note or ""})
     write_json(EVERGREEN_PATH, eg)
-    models = read_json(MODELS_PATH)
     if models:
         models["last_checked"] = today()
         write_json(MODELS_PATH, models)
@@ -2230,6 +2239,10 @@ def cmd_doctor(a):
     print("context-health %s | python %s | %s | skill dir %s" % (VERSION, sys.version.split()[0], sys.platform, SKILL_DIR))
     print("command prefix: %s" % python_cmd())
     print("config: %s (profile %s, min_band %s, windows %s)" % (CFG_PATH, cfg.get("profile"), cfg.get("min_band"), json.dumps(cfg.get("windows"))))
+    try:
+        load_config_file(CFG_PATH)
+    except ConfigError as e:
+        print("config IGNORED, the defaults are used: %s" % e)
     print("models.json: %s, last checked %s" % (models.get("version"), models.get("last_checked")))
     class A:  # fresh() wants an args object
         pass
@@ -2664,7 +2677,11 @@ def main(argv=None):
     if not a.cmd:
         ap.print_help()
         return 0
-    return a.fn(a) or 0
+    try:
+        return a.fn(a) or 0
+    except ConfigError as e:
+        print("error: %s" % e, file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":
