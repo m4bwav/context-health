@@ -191,7 +191,9 @@ def load_models():
 
 def load_cfg(strict=False):
     """Hooks must go on with the defaults when the file is damaged. A command that saves it again is `strict`."""
-    cfg = load_config_file(CFG_PATH)[0] if strict else read_json(CFG_PATH, {}) or {}
+    cfg = load_config_file(CFG_PATH)[0] if strict else read_json(CFG_PATH, {})
+    if not isinstance(cfg, dict):  # a number or a text stopped every hook in silence
+        cfg = {}
     cfg.setdefault("profile", "balanced")
     cfg.setdefault("min_band", "watch")
     cfg.setdefault("windows", {})

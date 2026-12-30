@@ -472,6 +472,10 @@ class TestFreshAndPack(Base):
             with open(ch.CFG_PATH, "wb") as f:
                 f.write(b'{"profile": "relaxed", "min_')
             self.assertEqual(ch.load_cfg()["profile"], "balanced")  # a hook goes on with the defaults
+            for shape in (b"5", b"[1]", b'"relaxed"', b"null"):
+                with open(ch.CFG_PATH, "wb") as f:
+                    f.write(shape)
+                self.assertEqual(ch.load_cfg()["profile"], "balanced", shape)
             shutil.copyfile(old["MODELS_PATH"], ch.MODELS_PATH)
             with contextlib.redirect_stdout(io.StringIO()) as out:
                 ch.cmd_doctor(None)
